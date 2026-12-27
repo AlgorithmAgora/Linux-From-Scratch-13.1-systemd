@@ -1,4 +1,4 @@
-# Linux From Scratch 13.1-systemd — x86_64 Base System
+# Linux From Scratch 13.1-systemd x86_64 Base System
 
 ## Project Purpose
 
