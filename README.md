@@ -1,8 +1,8 @@
-# Linux From Scratch 13.1 — x86_64 Base System
+# Linux From Scratch 13.1-systemd — x86_64 Base System
 
 ## Project Purpose
 
-This project provides a prebuilt Linux From Scratch 13.1 base system for the x86_64 architecture. Its purpose is to give developers a starting point for further customization, software integration, and the development of their own Linux distributions without having to repeat the entire initial LFS build process.
+This project provides a prebuilt Linux From Scratch 13.1-systemd base system for the x86_64 architecture. Its purpose is to give developers a starting point for further customization, software integration, and the development of their own Linux distributions without having to repeat the entire initial LFS build process.
 
 This system is an intermediate development base, not a complete general-purpose distribution for end users. Its software selection, configuration, services, and application layer can be adapted to the requirements of a particular project.
 
@@ -36,14 +36,14 @@ The filesystem backup and the ISO image serve different purposes. A filesystem b
 
 Viewing and extracting the archives requires a Linux system with GNU `tar`. Restoring a filesystem requires administrator privileges, a target partition with a suitable filesystem, and enough free space for the extracted contents.
 
-First, identify the actual file formats:
+First, identify the archive formats:
 
 ```sh
 file lfs-13.1-packages-and-tools.tar.xz
 file lfs-13.1-final-backup.tar.xz
 ```
 
-A filename extension alone does not prove the file format. If `file` does not identify the files as XZ-compressed tar archives, use the instructions applicable to the formats actually reported.
+Both files should be identified as XZ-compressed tar archives.
 
 ### Bootable ISO
 
@@ -83,13 +83,9 @@ If the archive contains LFS source materials, those files are not installed auto
 
 ## Restoring the LFS Filesystem Backup
 
-### Important: Archive vs. Disk Image
+### Backup Archive Format
 
-Files in `.tar`, `.tar.xz`, or `.tar.gz` format cannot be attached directly with `mount`. They are archives of files and directories. Restore their contents by extracting them into an already-mounted target filesystem.
-
-Files such as `.img` may contain a partition table and a filesystem. Such disk images can be attached through a loop device. Always identify the actual file format with `file` before attempting a restore.
-
-### Method 1: Restore a `.tar.xz` Backup
+The filesystem backup is provided as a `.tar.xz` archive. It cannot be attached directly with `mount`. Restore its contents by extracting them into an already-mounted target filesystem.
 
 First, inspect the archive structure:
 
@@ -129,68 +125,6 @@ sudo umount /mnt/lfs-restore
 If the filesystem is busy, identify the processes using the mount point and resolve the cause. Do not force an unmount before understanding why it is busy.
 
 **Important:** Do not run `mkfs` on a partition that contains data you need. Formatting destroys the existing contents of the selected partition. Use a separate target partition or virtual disk for an independent restore.
-
-### Method 2: Attach a Backup in `.img` Format
-
-Use this method only if `file` identifies the backup as a raw disk image. It is not intended for `.tar.xz` archives.
-
-Attach the image to an available loop device:
-
-```sh
-LOOP=$(sudo losetup --find --show --partscan lfs-backup.img)
-echo "$LOOP"
-lsblk "$LOOP"
-```
-
-If the image contains a partition table, `lsblk` will display its partitions, for example `/dev/loop0p1`. Mount the required partition:
-
-```sh
-sudo mkdir -p /mnt/lfs-image
-sudo mount /dev/loop0p1 /mnt/lfs-image
-```
-
-If there is no partition table and the filesystem is located directly on the loop device, use the device stored in `LOOP`:
-
-```sh
-sudo mount "$LOOP" /mnt/lfs-image
-```
-
-After use, unmount the filesystem and detach the loop device:
-
-```sh
-sync
-sudo umount /mnt/lfs-image
-sudo losetup -d "$LOOP"
-```
-
-Do not run both `mount` commands in sequence. Select only the method that matches the output of `lsblk`.
-
-### Method 3: Attach a Backup in `.qcow2` Format
-
-If the backup uses the QCOW2 format, you can attach it in Linux with `qemu-nbd`, provided by the `qemu-utils` package.
-
-```sh
-sudo modprobe nbd max_part=8
-sudo qemu-nbd --connect=/dev/nbd0 lfs-backup.qcow2
-lsblk /dev/nbd0
-```
-
-After inspecting the partition layout, mount the required partition. For example:
-
-```sh
-sudo mkdir -p /mnt/lfs-image
-sudo mount /dev/nbd0p1 /mnt/lfs-image
-```
-
-When finished, unmount the filesystem and disconnect the NBD device:
-
-```sh
-sync
-sudo umount /mnt/lfs-image
-sudo qemu-nbd --disconnect /dev/nbd0
-```
-
-This procedure applies only to QCOW2 images. If the backup uses another format, do not use these commands without adapting them to the actual format.
 
 ## Final Backup Before ISO Creation
 
@@ -243,7 +177,7 @@ Compare the resulting values with the checksums published below. A checksum calc
 
 ## Operational Recommendations
 
-1. Verify the file type and contents before restoring an archive or image.
+1. Verify the file type and contents before restoring an archive.
 2. Keep the original archives and backup unchanged. Create working copies for experiments.
 3. Before formatting, modifying a partition table, or restoring a system tree, verify the target device with `lsblk` and `findmnt`.
 4. Do not restore a backup over the currently running root filesystem.
@@ -252,7 +186,7 @@ Compare the resulting values with the checksums published below. A checksum calc
 
 ## Artifact and Format Notes
 
-The descriptions above are based on the stated purpose of the three release artifacts. Before publishing the repository, replace the suggested filenames with the actual filenames and confirm the format of the filesystem backup. Use the `.tar.xz` restore procedure only for tar archives, and use the `.img` or `.qcow2` procedures only for images of the corresponding formats.
+The descriptions above are based on the stated purpose of the three release artifacts. The filesystem backup is provided as a `.tar.xz` archive and should be restored using the extraction procedure described above.
 
 ## SHA-256 Checksums
 
