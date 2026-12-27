@@ -6,19 +6,17 @@ This project provides a prebuilt Linux From Scratch 13.1 base system for the x86
 
 This system is an intermediate development base, not a complete general-purpose distribution for end users. Its software selection, configuration, services, and application layer can be adapted to the requirements of a particular project.
 
-The release bundle contains an archive of the packages and utilities used during the build, two LFS filesystem backups, and a bootable ISO image. The Chapter 8 backup is intended as an earlier, less-customized starting point for users who want to continue system configuration themselves. The final backup preserves the system state used to prepare the ISO. The ISO can be booted directly without first restoring a filesystem backup.
+The release bundle contains an archive of the packages and utilities used during the build, a final LFS filesystem backup, and a bootable ISO image. The backup preserves the system state used to prepare the ISO and can be restored for further development or inspection. The ISO can be booted directly without first restoring the filesystem backup.
 
-This document describes the purpose of each artifact, how to choose a starting point, how to restore the backups, and how to boot the ISO. Run restoration commands as root or with `sudo`, and verify the target device before making any changes.
+This document describes the purpose of each artifact, how to restore the backup, and how to boot the ISO. Run restoration commands as root or with `sudo`, and verify the target device before making any changes.
 
 ## Choosing a Starting Point
 
-For development and customization, the recommended starting point is the backup created after Chapter 8 of the official LFS book. It represents an earlier build state and allows users to perform subsequent system configuration themselves or use the base filesystem as the foundation for their own configuration and software selection. Inspect the backup and verify its actual contents before use. Do not assume that it is fully configured or independently bootable without checking it.
-
-The final backup is intended to restore the last saved system state before the ISO was prepared. Use it when you need to reproduce that particular configuration rather than continue from the earlier checkpoint.
+The final backup is intended to restore the last saved system state before the ISO was prepared. Use it when you need to reproduce that configuration, inspect the filesystem, or continue development from the existing LFS base.
 
 The packages-and-tools archive contains materials used to build the system. It can be used to review the build inputs, repeat individual steps, and inspect the versions that were used. This archive is not an installed system and does not replace a filesystem backup.
 
-The bootable ISO is intended for running and testing the completed system. For changes to the system configuration or software selection, use the appropriate filesystem backup as the starting point instead of attempting to modify the ISO directly.
+The bootable ISO is intended for running and testing the completed system. For changes to the system configuration or software selection, use the filesystem backup as the starting point instead of attempting to modify the ISO directly.
 
 ## Bundle Contents
 
@@ -27,15 +25,14 @@ The filenames below are suggested names. If the distributed files use different 
 | File | Description | Intended use |
 |---|---|---|
 | `lfs-13.1-packages-and-tools.tar.xz` | Archive of source packages, patches, and additional utilities used during the preparation and build of LFS | Reviewing build inputs, repeating build stages, or checking the versions used |
-| `lfs-13.1-chapter-8-backup.tar.xz` | Backup of the LFS filesystem after completion of Chapter 8 of the official guide | Continuing configuration from an earlier, less-customized state or creating a custom system configuration |
 | `lfs-13.1-final-backup.tar.xz` | Final filesystem backup created before preparation of the bootable ISO | Restoring the system state used as the basis for the final image |
 | `lfs-13.1-x86_64.iso` | Bootable ISO image of the LFS system for x86_64 | Booting the system in a virtual machine or on compatible physical hardware |
 
-Filesystem backups and the ISO image serve different purposes. A filesystem backup is used to restore or inspect a filesystem tree. The ISO is used to boot a computer. A filesystem archive should not be treated as a bootable image.
+The filesystem backup and the ISO image serve different purposes. A filesystem backup is used to restore or inspect a filesystem tree. The ISO is used to boot a computer. A filesystem archive should not be treated as a bootable image.
 
 ## Requirements
 
-### Archives and Filesystem Backups
+### Archives and Filesystem Backup
 
 Viewing and extracting the archives requires a Linux system with GNU `tar`. Restoring a filesystem requires administrator privileges, a target partition with a suitable filesystem, and enough free space for the extracted contents.
 
@@ -43,7 +40,6 @@ First, identify the actual file formats:
 
 ```sh
 file lfs-13.1-packages-and-tools.tar.xz
-file lfs-13.1-chapter-8-backup.tar.xz
 file lfs-13.1-final-backup.tar.xz
 ```
 
@@ -85,7 +81,7 @@ After extraction, inspect the directory structure and verify that the expected s
 
 If the archive contains LFS source materials, those files are not installed automatically. They are source files for building software, not prebuilt Debian binary packages.
 
-## Restoring an LFS Filesystem Backup
+## Restoring the LFS Filesystem Backup
 
 ### Important: Archive vs. Disk Image
 
@@ -95,12 +91,10 @@ Files such as `.img` may contain a partition table and a filesystem. Such disk i
 
 ### Method 1: Restore a `.tar.xz` Backup
 
-The example below restores the Chapter 8 checkpoint. To restore the final backup instead, replace the filename with `lfs-13.1-final-backup.tar.xz`.
-
 First, inspect the archive structure:
 
 ```sh
-tar -tf lfs-13.1-chapter-8-backup.tar.xz | less
+tar -tf lfs-13.1-final-backup.tar.xz | less
 ```
 
 Determine whether the archive contains the LFS root directory itself or an additional top-level directory. This determines the correct extraction location.
@@ -118,7 +112,7 @@ Verify that `/mnt/lfs-restore` is mounted from the intended target partition. Th
 
 ```sh
 sudo tar --numeric-owner --same-owner --same-permissions \
-  -xpf lfs-13.1-chapter-8-backup.tar.xz \
+  -xpf lfs-13.1-final-backup.tar.xz \
   -C /mnt/lfs-restore
 ```
 
@@ -198,22 +192,7 @@ sudo qemu-nbd --disconnect /dev/nbd0
 
 This procedure applies only to QCOW2 images. If the backup uses another format, do not use these commands without adapting them to the actual format.
 
-## Purpose of the Two Checkpoints
-
-### Chapter 8 Backup
-
-This backup preserves the system state after installation of the basic system software described in Chapter 8 of the LFS book. It is intended as an earlier baseline for further configuration and customization.
-
-This checkpoint is useful when you want to:
-
-- Continue system configuration from the beginning of Chapter 9.
-- Change system settings before configuring the boot process.
-- Customize the LFS base system for your own project.
-- Compare your configuration with the final system state.
-
-Before continuing, verify which steps are actually included in the backup. Do not assume that networking, locale settings, systemd configuration, the kernel, or the bootloader are already configured unless this is confirmed by inspecting the backup.
-
-### Final Backup Before ISO Creation
+## Final Backup Before ISO Creation
 
 The final backup is intended to restore the filesystem state that was used before the bootable ISO was prepared. It provides a way to return to that state if subsequent modifications to the image or system are unsuccessful.
 
@@ -252,21 +231,20 @@ To inspect the El Torito boot records, if `xorriso` is installed:
 xorriso -indev lfs-13.1-x86_64.iso -report_el_torito plain
 ```
 
-If SHA-256 checksums are provided with the release bundle, verify the ISO and archives against them:
+To calculate SHA-256 checksums locally:
 
 ```sh
 sha256sum lfs-13.1-x86_64.iso
 sha256sum lfs-13.1-packages-and-tools.tar.xz
-sha256sum lfs-13.1-chapter-8-backup.tar.xz
 sha256sum lfs-13.1-final-backup.tar.xz
 ```
 
-Compare the resulting values with the checksum file, if one is included in the bundle. A checksum calculated locally records the current state of a file; by itself, it does not verify the file's origin or authenticity.
+Compare the resulting values with the checksums published below. A checksum calculated locally records the current state of a file; by itself, it does not verify the file's origin or authenticity.
 
 ## Operational Recommendations
 
 1. Verify the file type and contents before restoring an archive or image.
-2. Keep the original archives and backups unchanged. Create working copies for experiments.
+2. Keep the original archives and backup unchanged. Create working copies for experiments.
 3. Before formatting, modifying a partition table, or restoring a system tree, verify the target device with `lsblk` and `findmnt`.
 4. Do not restore a backup over the currently running root filesystem.
 5. After restoration, verify ownership, permissions, mount points, and boot configuration.
@@ -274,4 +252,14 @@ Compare the resulting values with the checksum file, if one is included in the b
 
 ## Artifact and Format Notes
 
-The descriptions above are based on the stated purpose of the four release artifacts. Before publishing the repository, replace the suggested filenames with the actual filenames and confirm the formats of both filesystem backups. Use the `.tar.xz` restore procedure only for tar archives, and use the `.img` or `.qcow2` procedures only for images of the corresponding formats.
+The descriptions above are based on the stated purpose of the three release artifacts. Before publishing the repository, replace the suggested filenames with the actual filenames and confirm the format of the filesystem backup. Use the `.tar.xz` restore procedure only for tar archives, and use the `.img` or `.qcow2` procedures only for images of the corresponding formats.
+
+## SHA-256 Checksums
+
+Use the following checksums to verify the integrity of downloaded release files.
+
+| File | SHA-256 |
+|---|---|
+| `lfs-13.1-packages-and-tools.tar.xz` | `6BDF7117CB46FDD61C2D88287821B5737F1A12624BC412EA0EAB4E0C0DCA8F99` |
+| `lfs-13.1-final-backup.tar.xz` | `DD91E9C059AB243EE4A710C1F8F652393FF2756436D0142936849535AED81D74` |
+| `lfs-13.1-x86_64.iso` | `9647954AE13C19F2A051335D7888F0919AA5DCCEFB356D9266331F4B5BFDF0B7` |
